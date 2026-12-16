@@ -1,0 +1,19 @@
+version = 2
+
+[[dependencies]]
+name = "clones-with-immutable-args"
+version = "96f7855"
+git = "https://github.com/wighawag/clones-with-immutable-args.git"
+rev = "96f785571b534764094e268f7e608c393e88f7b6"
+
+[[dependencies]]
+name = "forge-std"
+version = "e8a047e"
+git = "https://github.com/foundry-rs/forge-std.git"
+rev = "e8a047e3f40f13fa37af6fe14e6e06283d9a060e"
+
+[[dependencies]]
+name = "solmate"
+version = "5d14be0"
+git = "https://github.com/transmissions11/solmate.git"
+rev = "5d14be0ec5fc50e0ddcc6557945c30c933334d86"

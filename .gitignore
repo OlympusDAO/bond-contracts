@@ -1,4 +1,11 @@
 out/
 cache/
+dependencies/
+broadcast/**/dry-run/
+broadcast/**/*-latest.json
+broadcast/**/*.recovery.lock
+broadcast/**/31337/
 .env
+.env.*
+!/.env.example
 .DS_Store
