@@ -9,7 +9,17 @@ Build with [foundry](https://github.com/foundry-rs/foundry):
 forge build
 ```
 
-## Deployments
+## Olympus deployments
+
+See the [fixed-term V1.2 deployment guide](deploy/README.md) for the reproducible build and DAO Safe handoff.
+
+| Network | BondAggregator | BondFixedTermTeller | BondFixedTermSDA |
+| --- | --- | --- | --- |
+| Ethereum Sepolia (11155111) | Pending | Pending | Pending |
+| Ethereum mainnet (1) | Pending | Pending | Pending |
+
+## Bond Protocol deployments
+
 The Bond system is deployed multiple chains at the same addresses:
 
 | Contract                                        | Address                                    | Ethereum                                                                                    | Arbitrum                                                                           | Optimism                                                                                                   |
