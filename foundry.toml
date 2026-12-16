@@ -5,6 +5,7 @@ optimizer_runs = 100000
 solc_version = '0.8.15'
 libs = ["dependencies"]
 remappings = [
+    'bond-v1/=dependencies/bond-v1-0e1305d/src/',
     'solmate/=dependencies/solmate-5d14be0/src/',
     'clones/=dependencies/clones-with-immutable-args-96f7855/src/',
     'forge-std/=dependencies/forge-std-e8a047e/src/',
@@ -17,3 +18,4 @@ remappings_generate = false
 solmate = { version = "5d14be0", git = "https://github.com/transmissions11/solmate.git", rev = "5d14be0ec5fc50e0ddcc6557945c30c933334d86" }
 clones-with-immutable-args = { version = "96f7855", git = "https://github.com/wighawag/clones-with-immutable-args.git", rev = "96f785571b534764094e268f7e608c393e88f7b6" }
 forge-std = { version = "e8a047e", git = "https://github.com/foundry-rs/forge-std.git", rev = "e8a047e3f40f13fa37af6fe14e6e06283d9a060e" }
+bond-v1 = { version = "0e1305d", git = "https://github.com/Bond-Protocol/bond-contracts.git", rev = "0e1305d7ab2330d3ea0314316d68a20a3b14777a" }

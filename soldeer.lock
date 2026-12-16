@@ -1,6 +1,12 @@
 version = 2
 
 [[dependencies]]
+name = "bond-v1"
+version = "0e1305d"
+git = "https://github.com/Bond-Protocol/bond-contracts.git"
+rev = "0e1305d7ab2330d3ea0314316d68a20a3b14777a"
+
+[[dependencies]]
 name = "clones-with-immutable-args"
 version = "96f7855"
 git = "https://github.com/wighawag/clones-with-immutable-args.git"

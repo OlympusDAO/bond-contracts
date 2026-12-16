@@ -4,6 +4,13 @@ pragma solidity 0.8.15;
 import {BondAggregator, Authority} from "../src/BondAggregator.sol";
 import {BondFixedTermTeller} from "../src/BondFixedTermTeller.sol";
 import {BondFixedTermSDA} from "../src/BondFixedTermSDA.sol";
+import {IBondAuctioneer} from "../src/interfaces/IBondAuctioneer.sol";
+import {Auth} from "solmate/auth/Auth.sol";
+import {
+    BondFixedTermSDA as BondFixedTermSDAV1,
+    IBondAggregator as IAggregatorV1,
+    IBondTeller as ITellerV1
+} from "bond-v1/BondFixedTermSDA.sol";
 import {Vm} from "forge-std/Vm.sol";
 
 contract Deploy {
@@ -61,6 +68,20 @@ contract Deploy {
         registerAuctioneer = check(chainId, daoSafe, aggregator, teller, auctioneer);
     }
 
+    /// @notice Deploy only the historical V1.0 auctioneer for Sepolia testing.
+    function deployAuctioneerV1(uint256 chainId, address daoSafe, BondAggregator aggregator, BondFixedTermTeller teller)
+        external
+        returns (BondFixedTermSDAV1 auctioneer, bytes memory registerAuctioneer)
+    {
+        require(block.chainid == 11155111, "V1.0 is Sepolia only");
+        checkAggregator(chainId, daoSafe, aggregator);
+        checkTeller(chainId, daoSafe, teller);
+        vm.broadcast();
+        auctioneer =
+            new BondFixedTermSDAV1(ITellerV1(address(teller)), IAggregatorV1(address(aggregator)), daoSafe, NONE);
+        registerAuctioneer = check(chainId, daoSafe, aggregator, teller, IBondAuctioneer(address(auctioneer)));
+    }
+
     function checkAggregator(uint256 chainId, address daoSafe, BondAggregator aggregator)
         public
         view
@@ -83,11 +104,12 @@ contract Deploy {
         address daoSafe,
         BondAggregator aggregator,
         BondFixedTermTeller teller,
-        BondFixedTermSDA auctioneer
+        IBondAuctioneer auctioneer
     ) public returns (bytes memory registerAuctioneer) {
         checkAggregator(chainId, daoSafe, aggregator);
         checkTeller(chainId, daoSafe, teller);
-        require(auctioneer.owner() == daoSafe && auctioneer.authority() == NONE, "wrong auctioneer admin");
+        Auth admin = Auth(address(auctioneer));
+        require(admin.owner() == daoSafe && admin.authority() == NONE, "wrong auctioneer admin");
         require(auctioneer.getAggregator() == aggregator, "wrong aggregator");
         require(auctioneer.getTeller() == teller, "wrong teller");
 
