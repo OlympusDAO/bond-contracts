@@ -3,20 +3,52 @@ Source code for released Bond Protocol smart contracts.
 
 [Developer Documentation](https://dev.bondprotocol.finance)
 
-Build with [foundry](https://github.com/foundry-rs/foundry): 
+Build with [Foundry](https://github.com/foundry-rs/foundry) and the pinned [Soldeer dependencies](soldeer.lock).
 
 ```shell
+forge soldeer install
 forge build
 ```
 
 ## Olympus deployments
 
-See the [fixed-term V1.2 deployment guide](deploy/README.md) for the reproducible build and DAO Safe handoff.
-
 | Network | BondAggregator | BondFixedTermTeller | BondFixedTermSDA |
 | --- | --- | --- | --- |
-| Ethereum Sepolia (11155111) | Pending | Pending | Pending |
+| [Ethereum Sepolia (11155111)](broadcast/Deploy.s.sol/11155111/run-1797407344435.json) | [0xB801e93b6EDd128Cab823DAb75248f66b47C1Df4](https://sepolia.etherscan.io/address/0xB801e93b6EDd128Cab823DAb75248f66b47C1Df4#code) | [0x62f4000464F93F71C03b47b960b45929c21b967D](https://sepolia.etherscan.io/address/0x62f4000464F93F71C03b47b960b45929c21b967D#code) | [0xA9DEC0E4d886d3354A58Ec50267eDF789FC4591f](https://sepolia.etherscan.io/address/0xA9DEC0E4d886d3354A58Ec50267eDF789FC4591f#code) |
 | Ethereum mainnet (1) | Pending | Pending | Pending |
+
+### Deploy the fixed-term V1.2 stack
+
+After building, run `forge test`. Copy `.env.example` to `.env` once with
+`cp -n .env.example .env`. Set `ETH_RPC_URL`, `DEPLOYER`, `LEDGER_INDEX`
+and `ETHERSCAN_API_KEY`. The template defaults to Sepolia. Check that
+`CHAIN_ID` and `DAO_SAFE` match the [target network](deploy/README.md#configure-the-deployment).
+
+**Preview** from the repository root and review the three CREATE transactions.
+
+```sh
+source .env
+forge script script/Deploy.s.sol:Deploy \
+  --sig 'run(uint256,address)' "$CHAIN_ID" "$DAO_SAFE" \
+  --rpc-url "$ETH_RPC_URL" --sender "$DEPLOYER"
+```
+
+**Deploy after approval.** Unlock the Ledger, open the Ethereum app and
+confirm that the selected account matches `DEPLOYER`. Forge automatically
+submits all three contracts to Etherscan for verification after mining.
+
+```sh
+forge script script/Deploy.s.sol:Deploy \
+  --sig 'run(uint256,address)' "$CHAIN_ID" "$DAO_SAFE" \
+  --rpc-url "$ETH_RPC_URL" --sender "$DEPLOYER" \
+  --ledger --mnemonic-indexes "$LEDGER_INDEX" \
+  --broadcast --slow --verify --verifier etherscan
+```
+
+[Check the mined addresses](deploy/README.md#check-the-mined-deployment),
+[verify on Sourcify](deploy/README.md#verify-on-sourcify) and
+[record the deployment](deploy/README.md#record-a-public-deployment).
+The [DAO Safe registers the auctioneer](deploy/README.md#dao-safe-handoff) separately.
 
 ## Bond Protocol deployments
 

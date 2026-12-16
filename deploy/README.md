@@ -1,33 +1,36 @@
 # Fixed-term V1.2 deployment
 
-Both Olympus deployments are pending. The addresses below identify source
-references or DAO Safes. Never use preview addresses in a governance batch.
+The [Olympus deployment table](../README.md#olympus-deployments) lists
+the deployed Sepolia contracts. Ethereum mainnet is pending. Never use
+preview addresses in a governance batch.
+
+The [Ledger deployment command](#deploy-with-ledger-and-verify-on-etherscan)
+automatically requests Etherscan verification. After mining,
+[check the deployment](#check-the-mined-deployment) and
+[verify on Sourcify](#verify-on-sourcify) before the [DAO Safe handoff](#dao-safe-handoff).
 
 ## Reproduce the build
 
-Use a full Git checkout, curl, Python 3.10+ (tested with 3.13.18) and Foundry
-1.9.0 (forge, cast and anvil, build 6056c5845d34205a83cf7108042adb137325c9df).
-Run from the repository root.
+Use Git and Foundry (tested with 1.9.0 and bundled Soldeer 0.12.1).
+From the repository root run
 
 ```sh
-python3 deploy/stack.py build
+forge soldeer install
+forge build
+forge test
 ```
 
-The helper extracts only the required Bond source files from
-`d08e7da3c4971383d68f4180503b680ff50a8975` with Git. Fetch that revision first
-if using a shallow checkout. This includes the V1.2 market start decay fix
-and preserves the historical TransferHelper. The working tree retains the
-later safeApprove implementation used by LimitOrders.
+[foundry.toml](../foundry.toml) pins each dependency by full Git revision.
+Keep [soldeer.lock](../soldeer.lock) in Git alongside that configuration.
+Soldeer installs into the ignored `dependencies/` directory. Solmate uses
+the revision from the verified contracts. No submodule initialization or
+olympus-v3 checkout is required.
 
-The helper downloads three SHA-256 checked Solmate files from
-`5d14be0ec5fc50e0ddcc6557945c30c933334d86`. This differs from the historical
-gitlink. Neither submodule initialization nor olympus-v3 is required.
-Forge installs solc 0.8.15+commit.e14f2714 on first use. The helper copies
-the [root configuration](../foundry.toml) into `out/fixed-term` so that
-source paths match the original build. Build, deployment and verification
-use the repository's default Foundry profile with 100000 optimizer runs.
-The default remappings produce a different IPFS metadata hash from the
-historical Arbitrum builds below. The executable code is identical.
+Forge builds the checked-out `src/` with the default profile, solc
+0.8.15+commit.e14f2714 and 100000 optimizer runs. This preserves the fork's
+TransferHelper implementation used by LimitOrders. Source and remapping
+differences change the IPFS metadata hash from these historical Arbitrum
+references. The executable code of the three targets matches.
 
 | Contract | Arbitrum source reference |
 | --- | --- |
@@ -35,47 +38,59 @@ historical Arbitrum builds below. The executable code is identical.
 | BondFixedTermTeller | [0x007F7735baF391e207E3aA380bb53c4Bd9a5Fed6](https://sourcify.dev/server/v2/contract/42161/0x007F7735baF391e207E3aA380bb53c4Bd9a5Fed6?fields=all) |
 | BondFixedTermSDA | [0xF75DA09c8538b7AFe8B9D3adC1d626dA5D33467F](https://sourcify.dev/server/v2/contract/42161/0xF75DA09c8538b7AFe8B9D3adC1d626dA5D33467F?fields=all) |
 
-## Select contracts
+## Configure the deployment
 
-Run [stack.py](stack.py) from the repository root. It builds the pinned
-sources and calls [Deploy.s.sol](Deploy.s.sol). Use the same target for
-preview, deployment and verification. No arguments file is needed.
+Use [Deploy.s.sol](../script/Deploy.s.sol) directly. Copy the
+[template](../.env.example) once from the repository root.
 
-| Target | Foundry function | Additional exported inputs |
-| --- | --- | --- |
-| `stack` (default) | `run` | None |
-| `aggregator` | `deployAggregator` | None |
-| `teller` | `deployTeller` | `AGGREGATOR` |
-| `auctioneer` | `deployAuctioneer` | `AGGREGATOR`, `TELLER` |
+```sh
+cp -n .env.example .env
+chmod 600 .env
+```
 
-Individual calls deploy only the selected contract. Use verified addresses
-on the same chain for dependencies. When reusing a Teller, confirm its
-original constructor used this aggregator and Safe. Both fields are
-internal immutables without public getters.
-
-## Configure and preview
-
-Choose one row. Set `ETH_RPC_URL` to that network's endpoint and `DEPLOYER`
-to the funded signing address. Confirm the DAO Safe address independently.
-The script checks the chain ID and presence of code at the Safe address.
+In the Git-ignored `.env`, uncomment and fill in `ETH_RPC_URL`, the public
+Ledger address `DEPLOYER` and `ETHERSCAN_API_KEY`. Set `LEDGER_INDEX` to
+the corresponding account index. Keep signing keys on the Ledger.
+The template defaults to Sepolia. When switching networks, update the
+chain, Safe and endpoint together and clear any previous deployment values.
 
 | CHAIN_ID | DAO_SAFE |
 | --- | --- |
 | 11155111 | 0x9766A436275D62138e65e715167cF850A5d1D8cf |
 | 1 | 0x245cc372C84B3645Bf0Ffe6538620B04a217988B |
 
-For example, after exporting `ETH_RPC_URL` and `DEPLOYER`, preview Sepolia.
+Load the file in each new shell and after edits. The shell expands
+arguments such as `"$CHAIN_ID"` before Forge starts.
 
 ```sh
-export CHAIN_ID=11155111
-export DAO_SAFE=0x9766A436275D62138e65e715167cF850A5d1D8cf
-python3 deploy/stack.py preview stack
+source .env
+cast chain-id --rpc-url "$ETH_RPC_URL"
 ```
 
-Review gas, predicted addresses and the CREATE transactions in
-`out/fixed-term/broadcast/Deploy.s.sol/<chain-id>/dry-run/<function>-latest.json`.
-The same Safe supplies every guardian (Solmate owner) and the Teller fee
-recipient. Authority is the zero address throughout.
+Confirm the returned chain ID equals `CHAIN_ID` before proceeding.
+
+## Preview
+
+```sh
+forge script script/Deploy.s.sol:Deploy \
+  --sig 'run(uint256,address)' "$CHAIN_ID" "$DAO_SAFE" \
+  --rpc-url "$ETH_RPC_URL" --sender "$DEPLOYER"
+```
+
+To select a single contract, replace the entire `--sig` line in both
+the preview and deployment commands with the corresponding arguments.
+
+| Target | Signature and arguments |
+| --- | --- |
+| Aggregator | `--sig 'deployAggregator(uint256,address)' "$CHAIN_ID" "$DAO_SAFE"` |
+| Teller | `--sig 'deployTeller(uint256,address,address)' "$CHAIN_ID" "$DAO_SAFE" "$AGGREGATOR"` |
+| Auctioneer | `--sig 'deployAuctioneer(uint256,address,address,address)' "$CHAIN_ID" "$DAO_SAFE" "$AGGREGATOR" "$TELLER"` |
+
+Supply verified dependency addresses for the chosen network. Review gas,
+predicted addresses and CREATE transactions in
+`broadcast/Deploy.s.sol/<chain-id>/dry-run/<function>-latest.json`.
+The Safe owns all three contracts and receives protocol fees. Authority
+is the zero address. The deployer receives no role.
 
 | Order | Contract | Constructor arguments in order |
 | --- | --- | --- |
@@ -83,52 +98,119 @@ recipient. Authority is the zero address throughout.
 | 2 | BondFixedTermTeller | DAO Safe, aggregator, DAO Safe, zero |
 | 3 | BondFixedTermSDA | teller, aggregator, DAO Safe, zero |
 
-The deployer receives no role. When deploying the auctioneer, the script
-also returns the encoded Safe call. Registration remains a separate action.
+## Deploy with Ledger and verify on Etherscan
 
-## Deploy and verify
-
-After approval, export `ACCOUNT` (Foundry keystore name for `DEPLOYER`)
-and `ETHERSCAN_API_KEY`. Keep the preview inputs and target unchanged.
-Preview again if the deployer nonce changes.
+After approval, confirm `ETHERSCAN_API_KEY` is set, unlock the Ledger and open
+the Ethereum app. Confirm the selected address matches `DEPLOYER`.
+Keep the preview inputs unchanged. Preview again if the sender nonce
+changes. Review each transaction on the device before signing.
 
 ```sh
-python3 deploy/stack.py deploy stack
+forge script script/Deploy.s.sol:Deploy \
+  --sig 'run(uint256,address)' "$CHAIN_ID" "$DAO_SAFE" \
+  --rpc-url "$ETH_RPC_URL" --sender "$DEPLOYER" \
+  --ledger --mnemonic-indexes "$LEDGER_INDEX" \
+  --broadcast --slow --verify --verifier etherscan
 ```
 
-This broadcasts the selected deployments sequentially, checks the mined
-results and runs `forge verify-contract --watch` with both Etherscan and
-Sourcify for each new contract. Etherscan receives the encoded constructor
-arguments and Sourcify receives the creation transaction hash. A verification
-failure leaves the deployment in place and causes a nonzero exit.
+The full run sends three CREATE transactions. Registration is simulated
+locally and the script returns the calldata for the Safe.
 
-Save `out/fixed-term/broadcast/Deploy.s.sol/<chain-id>/<function>-latest.json`
-securely before cleaning or repeating a deployment. Keep the sensitive
-cache private. If interrupted, inspect receipts and the deployer nonce
-before resuming. Once all transactions have mined, retry both verification
-services without deploying again.
+`--broadcast` sends the transactions. `--verify --verifier etherscan`
+then asks Forge to verify every newly deployed contract in the receipts
+using `ETHERSCAN_API_KEY`. Check the verification result for each address.
+Forge accepts one verifier per invocation, so Sourcify is a separate step.
+
+If interrupted, inspect the receipts and deployer nonce before resuming.
+If the transactions succeeded but verification failed, [retry verification
+only](#retry-etherscan-verification). Do not repeat the deployment.
+
+## Check the mined deployment
+
+Read `broadcast/Deploy.s.sol/<chain-id>/<function>-latest.json`.
+Confirm the chain, successful receipts and contract addresses with
+`cast receipt` or a public explorer. Set `AGGREGATOR`, `TELLER` and
+`AUCTIONEER` in `.env` to the mined addresses, add `TELLER_TX` and run
+`source .env` again. Compare each creation transaction's
+constructor arguments with the table above. In particular, confirm the
+Teller's fee recipient and aggregator even when reusing an existing Teller.
+These are internal immutables without public getters. With `TELLER_TX` set
+to its creation transaction hash, check that the mined input ends with
+the expected constructor arguments.
 
 ```sh
-python3 deploy/stack.py verify stack
+expected=$(cast abi-encode 'constructor(address,address,address,address)' \
+  "$DAO_SAFE" "$AGGREGATOR" "$DAO_SAFE" 0x0000000000000000000000000000000000000000)
+input=$(cast tx "$TELLER_TX" input --rpc-url "$ETH_RPC_URL")
+[[ -n "$expected" && "$input" == *"${expected#0x}" ]]
 ```
 
-For read-only checks without submitting sources, run the following before
-Safe registration.
+Stop if the comparison fails.
+
+Run the following against the target RPC before Safe registration.
+Forge's deployment-time checks operate on simulated state. This separate
+call checks the mined contracts without signing or broadcasting.
 
 ```sh
-python3 deploy/stack.py check stack
+forge script script/Deploy.s.sol:Deploy \
+  --sig 'check(uint256,address,address,address,address)' \
+  "$CHAIN_ID" "$DAO_SAFE" "$AGGREGATOR" "$TELLER" "$AUCTIONEER" \
+  --rpc-url "$ETH_RPC_URL"
 ```
 
-The checks use receipts and constructor arguments for each new contract,
-read owner and Authority, confirm a zero Teller protocol fee, and check
-the SDA's aggregator and Teller getters. For an SDA deployment they also
-compare registration calldata and simulate the call from the Safe with
-`eth_call`. An already registered SDA will revert.
+This checks the chain, Safe code, owners, unset Authorities, zero Teller
+protocol fee and both auctioneer links. It simulates registration as the
+Safe and returns the calldata. An already registered auctioneer will revert.
+For partial deployments use `checkAggregator(uint256,address,address)` or
+`checkTeller(uint256,address,address)` with chain ID, Safe and the contract
+address respectively.
 
-Etherscan and Sourcify verify sources against each deployment. Constructor
-arguments set immutable addresses in deployed code, so the operational
-checks do not require a runtime hash match against Arbitrum. Confirm both
-explorer results before recording addresses in the Olympus deployment table.
+## Verify on Sourcify
+
+Run the corresponding verification-only command for each new contract.
+These calls require no Ledger or Sourcify API key.
+
+```sh
+forge verify-contract "$AGGREGATOR" src/BondAggregator.sol:BondAggregator \
+  --chain "$CHAIN_ID" --verifier sourcify --watch
+forge verify-contract "$TELLER" src/BondFixedTermTeller.sol:BondFixedTermTeller \
+  --chain "$CHAIN_ID" --verifier sourcify --watch
+forge verify-contract "$AUCTIONEER" src/BondFixedTermSDA.sol:BondFixedTermSDA \
+  --chain "$CHAIN_ID" --verifier sourcify --watch
+```
+
+If Sourcify needs the creation hash, append `--creation-transaction-hash`
+with that contract's transaction hash.
+Constructor arguments set immutable addresses, so each explorer verifies
+the actual deployment independently of the Arbitrum runtime hash.
+
+### Retry Etherscan verification
+
+Skip this step if Forge confirmed Etherscan verification during deployment.
+Use the same source revision and build settings. Run only the command for
+each affected address. These commands do not sign or broadcast transactions.
+
+```sh
+forge verify-contract "$AGGREGATOR" src/BondAggregator.sol:BondAggregator \
+  --chain "$CHAIN_ID" --verifier etherscan --watch \
+  --rpc-url "$ETH_RPC_URL" --guess-constructor-args
+forge verify-contract "$TELLER" src/BondFixedTermTeller.sol:BondFixedTermTeller \
+  --chain "$CHAIN_ID" --verifier etherscan --watch \
+  --rpc-url "$ETH_RPC_URL" --guess-constructor-args
+forge verify-contract "$AUCTIONEER" src/BondFixedTermSDA.sol:BondFixedTermSDA \
+  --chain "$CHAIN_ID" --verifier etherscan --watch \
+  --rpc-url "$ETH_RPC_URL" --guess-constructor-args
+```
+
+## Record a public deployment
+
+After checking both explorers, commit the timestamped Foundry output
+`broadcast/Deploy.s.sol/<chain-id>/<function>-<timestamp>.json` together
+with the updated [Olympus table](../README.md#olympus-deployments).
+Review the file for sensitive data and confirm the transaction hashes,
+successful receipts, chain and addresses against the public explorer.
+Keep one record per successful run. Exclude previews, local runs, cache
+files, recovery locks and the duplicate `-latest.json`.
 
 ## DAO Safe handoff
 
@@ -150,34 +232,38 @@ SDA. Confirm registration before using `ReserveBondMarketBatch.json` with
 
 ## Local rehearsal
 
-Use a disposable checkout or archive any previous broadcast records first.
-In a separate terminal start an empty node with enough block gas for
-Anvil's latest hardfork rules.
+In a separate terminal start Anvil with enough block gas for its latest
+hardfork rules.
 
 ```sh
 anvil --chain-id 11155111 --port 18545 --gas-limit 100000000
 ```
 
-Use the Sepolia inputs above and set the following in the deployment shell.
-The one-byte stub only satisfies the code check. This rehearsal exercises
-contract wiring and simulates the caller without testing Safe execution.
+Run the following from the repository root. The subshell isolates the
+local settings and writes rehearsal records under ignored `cache/`.
+The one-byte stub satisfies the code check. This tests deployment and
+simulates registration without exercising Safe execution or submitting
+sources to public explorers.
 
 ```sh
-export ETH_RPC_URL=http://127.0.0.1:18545
-export DEPLOYER=0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266
-cast rpc --rpc-url http://127.0.0.1:18545 anvil_setCode "$DAO_SAFE" 0x00
-```
-
-Run the following from the repository root with the local node running.
-This bypasses public verification for the rehearsal.
-
-```sh
-python3 deploy/stack.py preview stack
 (
-  cd out/fixed-term || exit 1
+  set -e
+  export CHAIN_ID=11155111
+  export DAO_SAFE=0x9766A436275D62138e65e715167cF850A5d1D8cf
+  export ETH_RPC_URL=http://127.0.0.1:18545
+  export DEPLOYER=0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266
+  export FOUNDRY_BROADCAST=cache/rehearsal/broadcast
+  export FOUNDRY_CACHE_PATH=cache/rehearsal/cache
+  cast rpc --rpc-url http://127.0.0.1:18545 anvil_setCode "$DAO_SAFE" 0x00
+  forge script script/Deploy.s.sol:Deploy \
+    --sig 'run(uint256,address)' "$CHAIN_ID" "$DAO_SAFE" \
+    --rpc-url "$ETH_RPC_URL" --sender "$DEPLOYER"
   forge script script/Deploy.s.sol:Deploy \
     --sig 'run(uint256,address)' "$CHAIN_ID" "$DAO_SAFE" \
     --rpc-url http://127.0.0.1:18545 --sender "$DEPLOYER" --unlocked --broadcast --slow
 )
-python3 deploy/stack.py check stack
 ```
+
+Use the addresses printed by this local run with the check command above
+and the same local RPC, chain ID and Safe. Keep local addresses out of
+the public deployment table.
