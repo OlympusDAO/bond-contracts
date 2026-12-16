@@ -1,8 +1,11 @@
-# Fixed-term V1.2 deployment
+# Fixed-term bond deployments
 
 The [Olympus deployment table](../README.md#olympus-deployments) lists
 the deployed Sepolia contracts. Ethereum mainnet is pending. Never use
 preview addresses in a governance batch.
+
+For **V1.0 testing**, follow [Sepolia V1.0 auctioneer only](#sepolia-v10-auctioneer-only).
+The default `run` function deploys the full **V1.2** stack.
 
 The [Ledger deployment command](#deploy-with-ledger-and-verify-on-etherscan)
 automatically requests Etherscan verification. After mining,
@@ -69,7 +72,74 @@ cast chain-id --rpc-url "$ETH_RPC_URL"
 
 Confirm the returned chain ID equals `CHAIN_ID` before proceeding.
 
-## Preview
+## Sepolia V1.0 auctioneer only
+
+Use this path to test the [mainnet V1.0 auctioneer](https://etherscan.io/address/0x007F7A1cb838A872515c8ebd16bE4b14Ef43a222#code)
+on Sepolia. Soldeer pins the historical Bond source at
+`0e1305d7ab2330d3ea0314316d68a20a3b14777a`. The script rejects other
+chains. It deploys one contract, reuses both shared addresses and leaves
+the V1.2 auctioneer in place. To reproduce the original Sepolia V1.2
+verification input, use the pre-V1.0 configuration at `f305587`. The
+additional dependency changes the compiler remappings.
+
+After installing dependencies, load your Sepolia environment. The examples
+use `.env.sepolia` with the variables from the configuration section above.
+
+```sh
+source .env.sepolia
+export AGGREGATOR=0xB801e93b6EDd128Cab823DAb75248f66b47C1Df4
+export TELLER=0x62f4000464F93F71C03b47b960b45929c21b967D
+forge script script/Deploy.s.sol:Deploy \
+  --sig 'deployAuctioneerV1(uint256,address,address,address)' \
+  "$CHAIN_ID" "$DAO_SAFE" "$AGGREGATOR" "$TELLER" \
+  --rpc-url "$ETH_RPC_URL" --sender "$DEPLOYER"
+```
+
+Review one CREATE with constructor arguments Teller, Aggregator, Sepolia
+DAO Safe and zero Authority. After approval, confirm the Ledger address
+and sign the deployment.
+
+```sh
+forge script script/Deploy.s.sol:Deploy \
+  --sig 'deployAuctioneerV1(uint256,address,address,address)' \
+  "$CHAIN_ID" "$DAO_SAFE" "$AGGREGATOR" "$TELLER" \
+  --rpc-url "$ETH_RPC_URL" --sender "$DEPLOYER" \
+  --ledger --mnemonic-indexes "$LEDGER_INDEX" \
+  --broadcast --slow --verify --verifier etherscan
+```
+
+Set `AUCTIONEER_V1` to the mined address in `.env.sepolia`. Keep
+`AUCTIONEER` for V1.2. Run the checks before Safe registration. Both
+versions share the same Solidity contract name, so use the full dependency
+path for V1.0 verification.
+
+```sh
+source .env.sepolia
+forge script script/Deploy.s.sol:Deploy \
+  --sig 'check(uint256,address,address,address,address)' \
+  "$CHAIN_ID" "$DAO_SAFE" "$AGGREGATOR" "$TELLER" "$AUCTIONEER_V1" \
+  --rpc-url "$ETH_RPC_URL"
+forge verify-contract "$AUCTIONEER_V1" \
+  dependencies/bond-v1-0e1305d/src/BondFixedTermSDA.sol:BondFixedTermSDA \
+  --chain 11155111 --verifier sourcify --watch
+```
+
+Record the verified address in the V1.0 row and keep the successful
+`deployAuctioneerV1-<timestamp>.json` from `broadcast/Deploy.s.sol/11155111/`.
+Compare the returned calldata with the Safe batch. The Sepolia DAO Safe
+calls `registerAuctioneer(AUCTIONEER_V1)` on the shared Aggregator. Supply
+the V1.0 address explicitly to the registration batch in `olympus-v3`.
+Keep the V1.2 environment key and launch template unchanged.
+
+**Before testing markets**, use a V1.0 launch payload with an absolute
+`conclusion` timestamp. The V1.2 launch template uses `start` and `duration`
+and is incompatible. Allow at least 24 hours remaining at execution,
+including time for signatures when choosing the end timestamp. A fresh
+V1.0 deployment starts with a one-hour `defaultTuneAdjustment`. The mainnet
+V1.0 value was six hours when checked. Compare settings before testing
+tuning behaviour. Only the admin can change these defaults.
+
+## V1.2 preview
 
 ```sh
 forge script script/Deploy.s.sol:Deploy \
@@ -161,7 +231,8 @@ forge script script/Deploy.s.sol:Deploy \
 This checks the chain, Safe code, owners, unset Authorities, zero Teller
 protocol fee and both auctioneer links. It simulates registration as the
 Safe and returns the calldata. An already registered auctioneer will revert.
-For partial deployments use `checkAggregator(uint256,address,address)` or
+This shared check validates wiring and permissions for either version.
+Use the verified source to confirm the version. For partial deployments use `checkAggregator(uint256,address,address)` or
 `checkTeller(uint256,address,address)` with chain ID, Safe and the contract
 address respectively.
 
@@ -213,6 +284,8 @@ Keep one record per successful run. Exclude previews, local runs, cache
 files, recovery locks and the duplicate `-latest.json`.
 
 ## DAO Safe handoff
+
+The following keys and launch instructions apply to V1.2.
 
 In olympus-v3 record the verified addresses for this chain under
 `external.olympus-bonds` using the following mapping.
