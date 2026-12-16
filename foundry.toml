@@ -4,6 +4,7 @@ optimizer = true
 optimizer_runs = 100000
 solc_version = '0.8.15'
 libs = ["dependencies"]
+fs_permissions = [{ access = "read", path = "./deploy" }]
 remappings = [
     'bond-v1/=dependencies/bond-v1-0e1305d/src/',
     'solmate/=dependencies/solmate-5d14be0/src/',

@@ -17,6 +17,54 @@ contract Deploy {
     Vm constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     Authority constant NONE = Authority(address(0));
 
+    enum Registration {
+        V1,
+        V12,
+        Both
+    }
+
+    // vm.parseJson decodes object fields in alphabetical order.
+    struct SafeCall {
+        bytes data;
+        address to;
+        string value;
+    }
+
+    function previewRegistration() external returns (bytes[] memory) {
+        return _previewRegistration("deploy/register-sepolia.json", Registration.V1);
+    }
+
+    function previewRegistrationV12() external returns (bytes[] memory) {
+        return _previewRegistration("deploy/register-sepolia-v12.json", Registration.V12);
+    }
+
+    function previewBothRegistrations() external returns (bytes[] memory) {
+        return _previewRegistration("deploy/register-sepolia-both.json", Registration.Both);
+    }
+
+    function _previewRegistration(string memory path, Registration selection) internal returns (bytes[] memory calls) {
+        string memory batch = vm.readFile(path);
+        address daoSafe = 0x9766A436275D62138e65e715167cF850A5d1D8cf;
+        BondAggregator aggregator = BondAggregator(0xB801e93b6EDd128Cab823DAb75248f66b47C1Df4);
+        BondFixedTermTeller teller = BondFixedTermTeller(0x62f4000464F93F71C03b47b960b45929c21b967D);
+        require(vm.parseJsonUint(batch, ".chainId") == 11155111, "wrong batch chain");
+        require(vm.parseJsonAddress(batch, ".meta.createdFromSafeAddress") == daoSafe, "wrong batch Safe");
+        SafeCall[] memory txs = abi.decode(vm.parseJson(batch, ".transactions"), (SafeCall[]));
+        require(txs.length == (selection == Registration.Both ? 2 : 1), "wrong call count");
+        calls = new bytes[](txs.length);
+        for (uint256 i; i < txs.length; ++i) {
+            IBondAuctioneer auctioneer = selection != Registration.V12 && i == 0
+                ? IBondAuctioneer(0x8f0D5B3bD97fd8411E8B646436B10d1d6ad82c6C)
+                : IBondAuctioneer(0xA9DEC0E4d886d3354A58Ec50267eDF789FC4591f);
+            require(
+                txs[i].to == address(aggregator) && keccak256(bytes(txs[i].value)) == keccak256("0"),
+                "wrong target or value"
+            );
+            calls[i] = check(11155111, daoSafe, aggregator, teller, auctioneer);
+            require(keccak256(txs[i].data) == keccak256(calls[i]), "wrong registration calldata");
+        }
+    }
+
     modifier validate(uint256 chainId, address daoSafe) {
         require(chainId == block.chainid && (chainId == 1 || chainId == 11155111), "wrong chain");
         require(daoSafe.code.length > 0, "expected a deployed Safe");

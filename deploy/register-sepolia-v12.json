@@ -1,0 +1,17 @@
+{
+  "version": "1.0",
+  "chainId": "11155111",
+  "createdAt": 1797411095000,
+  "meta": {
+    "name": "Register fixed-term SDA V1.2 on Sepolia",
+    "createdFromSafeAddress": "0x9766A436275D62138e65e715167cF850A5d1D8cf",
+    "checksum": "0x9533132c1fe10a4b15a3e205eae4b0f020754e8593513f5c8897874df905f4b0"
+  },
+  "transactions": [
+    {
+      "to": "0xB801e93b6EDd128Cab823DAb75248f66b47C1Df4",
+      "value": "0",
+      "data": "0x66b382ee000000000000000000000000a9dec0e4d886d3354a58ec50267edf789fc4591f"
+    }
+  ]
+}
