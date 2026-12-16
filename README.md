@@ -16,12 +16,13 @@ forge build
 | --- | --- | --- |
 | BondAggregator (shared) | [0xB801e93b6EDd128Cab823DAb75248f66b47C1Df4](https://sepolia.etherscan.io/address/0xB801e93b6EDd128Cab823DAb75248f66b47C1Df4#code) | Pending |
 | BondFixedTermTeller (shared) | [0x62f4000464F93F71C03b47b960b45929c21b967D](https://sepolia.etherscan.io/address/0x62f4000464F93F71C03b47b960b45929c21b967D#code) | Pending |
-| BondFixedTermSDA **V1.0** | Pending (test only) | — (Sepolia only) |
+| BondFixedTermSDA **V1.0** | [0x8f0D5B3bD97fd8411E8B646436B10d1d6ad82c6C](https://sepolia.etherscan.io/address/0x8f0D5B3bD97fd8411E8B646436B10d1d6ad82c6C#code) | — (Sepolia only) |
 | BondFixedTermSDA **V1.2** | [0xA9DEC0E4d886d3354A58Ec50267eDF789FC4591f](https://sepolia.etherscan.io/address/0xA9DEC0E4d886d3354A58Ec50267eDF789FC4591f#code) | Pending |
 
-The [Sepolia V1.2 deployment](broadcast/Deploy.s.sol/11155111/run-1797407344435.json)
-includes the shared Aggregator and Teller. For [V1.0 testing on Sepolia](deploy/README.md#sepolia-v10-auctioneer-only),
-deploy just the auctioneer. The [mainnet V1.0 auctioneer](https://etherscan.io/address/0x007F7A1cb838A872515c8ebd16bE4b14Ef43a222#code)
+The [V1.0 test auctioneer](broadcast/Deploy.s.sol/11155111/run-1797410795090.json)
+reuses the Aggregator and Teller from the [V1.2 deployment](broadcast/Deploy.s.sol/11155111/run-1797407344435.json).
+The [Sepolia Aggregator](deploy/README.md#register-sepolia-auctioneers) has both auctioneers registered, V1.0 at index 0 and V1.2 at index 1.
+The [mainnet V1.0 auctioneer](https://etherscan.io/address/0x007F7A1cb838A872515c8ebd16bE4b14Ef43a222#code)
 is a separate Bond Protocol deployment.
 
 ### Deploy the fixed-term V1.2 stack

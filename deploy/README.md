@@ -4,7 +4,7 @@ The [Olympus deployment table](../README.md#olympus-deployments) lists
 the deployed Sepolia contracts. Ethereum mainnet is pending. Never use
 preview addresses in a governance batch.
 
-For **V1.0 testing**, follow [Sepolia V1.0 auctioneer only](#sepolia-v10-auctioneer-only).
+Both Sepolia auctioneers are [registered](#register-sepolia-auctioneers). Use V1.0 for the current rollout.
 The default `run` function deploys the full **V1.2** stack.
 
 The [Ledger deployment command](#deploy-with-ledger-and-verify-on-etherscan)
@@ -74,6 +74,14 @@ Confirm the returned chain ID equals `CHAIN_ID` before proceeding.
 
 ## Sepolia V1.0 auctioneer only
 
+[BondFixedTermSDA V1.0](https://sepolia.etherscan.io/address/0x8f0D5B3bD97fd8411E8B646436B10d1d6ad82c6C#code)
+was deployed at `0x8f0D5B3bD97fd8411E8B646436B10d1d6ad82c6C` in Sepolia block
+[12,348,494](https://sepolia.etherscan.io/block/12348494).
+The [deployment transaction](https://sepolia.etherscan.io/tx/0x114bfc3b25995dd0785441e6b34e92ce04b04034a325396a3cb0a440002c0085)
+used 28,223,782 gas and cost 0.000853670170682488 ETH.
+The [Foundry record](../broadcast/Deploy.s.sol/11155111/run-1797410795090.json) contains the single successful
+receipt. The commands below are for reproducing the deployment only.
+
 Use this path to test the [mainnet V1.0 auctioneer](https://etherscan.io/address/0x007F7A1cb838A872515c8ebd16bE4b14Ef43a222#code)
 on Sepolia. Soldeer pins the historical Bond source at
 `0e1305d7ab2330d3ea0314316d68a20a3b14777a`. The script rejects other
@@ -124,15 +132,10 @@ forge verify-contract "$AUCTIONEER_V1" \
   --chain 11155111 --verifier sourcify --watch
 ```
 
-Record the verified address in the V1.0 row and keep the successful
-`deployAuctioneerV1-<timestamp>.json` from `broadcast/Deploy.s.sol/11155111/`.
-Compare the returned calldata with the Safe batch. The Sepolia DAO Safe
-calls `registerAuctioneer(AUCTIONEER_V1)` on the shared Aggregator. Supply
-the V1.0 address explicitly to the registration batch in `olympus-v3`.
-Keep the V1.2 environment key and launch template unchanged.
+The existing V1.0 deployment is already registered.
 
 **Before testing markets**, use a V1.0 launch payload with an absolute
-`conclusion` timestamp. The V1.2 launch template uses `start` and `duration`
+`conclusion` timestamp. The V1.2 payload uses `start` and `duration`
 and is incompatible. Allow at least 24 hours remaining at execution,
 including time for signatures when choosing the end timestamp. A fresh
 V1.0 deployment starts with a one-hour `defaultTuneAdjustment`. The mainnet
@@ -283,25 +286,64 @@ successful receipts, chain and addresses against the public explorer.
 Keep one record per successful run. Exclude previews, local runs, cache
 files, recovery locks and the duplicate `-latest.json`.
 
+## Register Sepolia auctioneers
+
+**Registration is complete.** The Sepolia Aggregator lists V1.0 at index 0
+and V1.2 at index 1. Do not resubmit these batches. The previews simulate
+registration and will revert on the current state because the Aggregator
+rejects duplicate registrations.
+
+To reproduce the original preview on a fork from before registration,
+run this command from the repository root with `ETH_RPC_URL` set to the
+fork endpoint.
+
+```sh
+forge script script/Deploy.s.sol:Deploy \
+  --sig 'previewRegistration()' --rpc-url "$ETH_RPC_URL"
+```
+
+Forge reads the matching Safe Transaction Builder JSON, checks the chain,
+Safe, recipient, value, calldata and contract wiring, and simulates each
+call from the DAO Safe. It returns the expected calldata in order.
+This is a local simulation. Do not add `--broadcast`.
+
+| Selection | Forge signature | File to import |
+| --- | --- | --- |
+| V1.0 (default) | `previewRegistration()` | [register-sepolia.json](register-sepolia.json) |
+| V1.2 only | `previewRegistrationV12()` | [register-sepolia-v12.json](register-sepolia-v12.json) |
+| V1.0 then V1.2 | `previewBothRegistrations()` | [register-sepolia-both.json](register-sepolia-both.json) |
+
+Use exactly one file. Check pending Safe proposals before signing.
+If either auctioneer is already registered, the combined batch reverts.
+Select only the missing version. Registration leaves tuning defaults,
+market parameters and token allowances unchanged.
+
+1. Open the Sepolia DAO Safe `0x9766A436275D62138e65e715167cF850A5d1D8cf`.
+2. In Transaction Builder, import the matching JSON file from `deploy/`.
+3. Compare every call with Forge's preview. Each sends zero ETH to the
+   [shared Aggregator](https://sepolia.etherscan.io/address/0xB801e93b6EDd128Cab823DAb75248f66b47C1Df4#code)
+   and calls `registerAuctioneer(address)`. For V1.0 the argument must be
+   `0x8f0D5B3bD97fd8411E8B646436B10d1d6ad82c6C`.
+4. Review the Safe nonce, simulate in Safe, then propose, collect signatures
+   and execute through the Safe.
+
+To confirm the current registry on Sepolia, run these read-only calls.
+
+```sh
+source .env.sepolia
+cast call 0xB801e93b6EDd128Cab823DAb75248f66b47C1Df4 \
+  'auctioneers(uint256)(address)' 0 --rpc-url "$ETH_RPC_URL"
+cast call 0xB801e93b6EDd128Cab823DAb75248f66b47C1Df4 \
+  'auctioneers(uint256)(address)' 1 --rpc-url "$ETH_RPC_URL"
+```
+
 ## DAO Safe handoff
 
-The following keys and launch instructions apply to V1.2.
-
-In olympus-v3 record the verified addresses for this chain under
-`external.olympus-bonds` using the following mapping.
-
-| Script return | Environment key |
-| --- | --- |
-| aggregator | BondAggregator |
-| teller | BondFixedTermTeller |
-| auctioneer | BondFixedTermAuctioneer |
-
-Use `ReserveBondMarketBatch_registerAuctioneer.json` with `sendActions`
-and `registerAuctioneer` using those keys or the raw verified addresses.
-Compare the batch preview with the check output. The DAO Safe calls the
-aggregator with zero ETH and `registerAuctioneer(address)` targeting the
-SDA. Confirm registration before using `ReserveBondMarketBatch.json` with
-`launchMarket`. The existing `closeMarket` template also targets V1.2.
+Registration is complete once the expected auctioneer appears on-chain.
+Use the [deployment table](../README.md#olympus-deployments) to hand off
+the shared Aggregator, Teller and selected auctioneer to the market operator.
+The current rollout uses V1.0 on both chains. On mainnet, use the existing
+Bond Protocol V1.0 stack. These registration files are for Sepolia only.
 
 ## Local rehearsal
 
